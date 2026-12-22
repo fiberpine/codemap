@@ -11,9 +11,9 @@
 
 ![CodeMap 代码块精读视图](docs/images/01-code-review.png)
 
-用 AI 改了几轮代码后，光靠在编辑器里翻文件很难理清每一段具体怎么跑的。CodeMap 是一个标准的 [Agent Skill](https://agentskills.io)：让 Agent 读完你指定的代码并按块写好说明，打包成单个离线 HTML；你可以在浏览器里按分组高亮、搜源码、写批注，再把批注直接发给 Agent 继续重构或迭代。
+CodeMap 是一个用于代码阅读与审查的标准 [Agent Skill](https://agentskills.io)，适用于接手新仓库、研读复杂模块，以及日常代码重构与功能迭代。
 
-只需 Node.js `>= 20`，不依赖 Python 或后台服务。
+它需要配合 Coding Agent（如 Claude Code、Cursor、Codex、Antigravity 等）一起使用：先由 Agent 分析你指定的源码，按照 CodeMap 定义的 [JSON Schema](skills/codemap/references/schema.md) 生成结构化数据 `map.codemap.json`，再由内置的 Node 脚本校验数据并读取对应源码，渲染成单个可直接打开或分享的离线 HTML 页面。你可以在浏览器里按块阅读、分组高亮、检索源码并记录批注，再把导出的批注发给 Agent 继续处理。渲染脚本只需 Node.js `>= 20`，不依赖 Python 或后台服务。
 
 ---
 
@@ -31,9 +31,9 @@
 npx skills add fiberpine/codemap
 ```
 
-> 首次构建离线 HTML 时，脚本会自动从 GitHub Release 下载并缓存当前版本的 `template.html` 到 `~/.cache/codemap/`（仅首次联网，之后完全离线）。
+> 首次渲染 HTML 时，脚本会自动从 GitHub Release 下载当前版本的 `template.html` 并缓存到 `~/.cache/codemap/`，后续渲染直接复用本地缓存。
 
-**方式 B：直接下载离线压缩包（零联网依赖）**
+**方式 B：从 Releases 手动下载 Skill 压缩包**
 
 前往 [Releases](https://github.com/fiberpine/codemap/releases) 下载 `codemap-skill-v0.1.0.zip`，解压后将 `codemap/` 目录放到对应 Agent 的 skills 目录中即可：
 
