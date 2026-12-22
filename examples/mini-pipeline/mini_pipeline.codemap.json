@@ -1,0 +1,339 @@
+{
+  "version": "1.0",
+  "map_id": "mini-pipeline-review1",
+  "title": "mini-pipeline review1",
+  "subtitle": "拆解批处理任务从 CLI 入口、配置读取、排期到执行与重试的代码块实现",
+  "files": [
+    {
+      "path": "src/cli.py",
+      "summary": "命令行入口：解析任务清单并串联配置读取、排期与执行。",
+      "language": "python",
+      "blocks": [
+        {
+          "id": "B01",
+          "start_line": 15,
+          "end_line": 29,
+          "title": "解析 JSON 任务清单为只读 JobSpec",
+          "summary": "把输入里的 `jobs` 转成不可变的 `JobSpec`，并对 `payload` 做浅拷贝防止外部修改串味。",
+          "refs": [
+            {
+              "label": "JobSpec 定义",
+              "file_path": "src/config.py",
+              "block_id": "C02",
+              "line": 16
+            }
+          ]
+        },
+        {
+          "id": "B02",
+          "start_line": 32,
+          "end_line": 46,
+          "title": "run_cli：串起读配置、排顺序、跑任务",
+          "summary": "按 `load_config` → `build_execution_plan` → `PipelineExecutor.execute` 顺序执行，按失败数返回退出码。",
+          "refs": [
+            {
+              "label": "load_config",
+              "file_path": "src/config.py",
+              "block_id": "C03",
+              "line": 38
+            },
+            {
+              "label": "build_execution_plan",
+              "file_path": "src/pipeline/planner.py",
+              "block_id": "P03",
+              "line": 34
+            },
+            {
+              "label": "PipelineExecutor.execute",
+              "file_path": "src/pipeline/executor.py",
+              "block_id": "E01a",
+              "line": 27
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "src/config.py",
+      "summary": "定义任务与配置结构及环境变量优先的加载逻辑。",
+      "language": "python",
+      "blocks": [
+        {
+          "id": "C01",
+          "start_line": 11,
+          "end_line": 13,
+          "title": "默认运行参数常量",
+          "summary": "集中定义默认重试次数、初始退避秒数和每批任务上限。"
+        },
+        {
+          "id": "C02",
+          "start_line": 16,
+          "end_line": 35,
+          "title": "只读数据模型 JobSpec / PipelineConfig",
+          "summary": "用 `frozen=True` 保证任务和配置在后续排期与执行期间不可被中途改写。"
+        },
+        {
+          "id": "C03",
+          "start_line": 38,
+          "end_line": 60,
+          "title": "合并配置并校验非法参数",
+          "summary": "按「环境变量 > JSON 文件 > 默认值」组装配置，提前拦截负数重试或 0 批大小。"
+        }
+      ]
+    },
+    {
+      "path": "src/pipeline/planner.py",
+      "summary": "校验依赖并把任务按拓扑顺序拆成多个执行批次。",
+      "language": "python",
+      "blocks": [
+        {
+          "id": "P01",
+          "start_line": 11,
+          "end_line": 16,
+          "title": "ExecutionWave：单个并行执行批次",
+          "summary": "装入同一轮内彼此无依赖、可以一起执行的任务列表。"
+        },
+        {
+          "id": "P02",
+          "start_line": 19,
+          "end_line": 31,
+          "title": "校验重复 ID 与缺失依赖",
+          "summary": "先查重 `job_id`，再确认每条 `depends_on` 指向真实存在的任务。"
+        },
+        {
+          "id": "P03",
+          "start_line": 34,
+          "end_line": 73,
+          "title": "拓扑分层排期与环检测",
+          "summary": "每轮选出前置依赖已满足的任务，超过 `max_batch_size` 时切分批次；若剩余任务无法推进则报环依赖错误。",
+          "details": [
+            "每轮对就绪任务执行 `sorted(...)`，确保同样输入每次生成的批次顺序一致。",
+            "循环结束后若 `visited != len(by_id)`，立即抛出循环依赖异常。"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "src/pipeline/executor.py",
+      "summary": "按批次执行任务、触发事件记录并在失败时重试。",
+      "language": "python",
+      "groups": [
+        { "id": "exec", "label": "主执行流程", "block_ids": ["E01", "E01a", "E01b"] },
+        { "id": "legacy", "label": "旧版遗留", "block_ids": ["E02"] }
+      ],
+      "blocks": [
+        {
+          "id": "E01",
+          "start_line": 14,
+          "end_line": 25,
+          "title": "PipelineExecutor 初始化与动作表",
+          "summary": "保存只读配置、`action_registry` 浅拷贝和事件钩子适配器。"
+        },
+        {
+          "id": "E01a",
+          "start_line": 27,
+          "end_line": 54,
+          "title": "execute：逐批执行与单任务错误隔离",
+          "summary": "支持 `dry_run` 演习；真实执行时捕获单个任务异常并记入 `failed[]`，不中断同批后续任务。",
+          "refs": [
+            {
+              "label": "emit_wave_event",
+              "file_path": "src/pipeline/hooks.py",
+              "block_id": "H01",
+              "line": 15
+            },
+            {
+              "label": "HookAdapter",
+              "file_path": "src/pipeline/hooks.py",
+              "block_id": "H02",
+              "line": 32
+            }
+          ]
+        },
+        {
+          "id": "E01b",
+          "start_line": 56,
+          "end_line": 64,
+          "title": "_run_single_job：查动作并套上重试",
+          "summary": "按 `job.action` 查找处理器（缺省为空操作），交给 `run_with_backoff` 带重试执行。",
+          "refs": [
+            {
+              "label": "run_with_backoff",
+              "file_path": "src/utils/retry.py",
+              "block_id": "R01",
+              "line": 9
+            }
+          ]
+        },
+        {
+          "id": "E02",
+          "start_line": 67,
+          "end_line": 96,
+          "title": "_legacy_fallback_run（旧版重试实现）",
+          "summary": "留在文件末尾的旧重试函数，逻辑与 `src/utils/retry.py` 相似，当前未被主流程调用。",
+          "default_collapsed": true,
+          "refs": [
+            {
+              "label": "run_with_backoff",
+              "file_path": "src/utils/retry.py",
+              "block_id": "R01",
+              "line": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "src/pipeline/hooks.py",
+      "summary": "记录批次开始/结束事件到内存日志。",
+      "language": "python",
+      "blocks": [
+        {
+          "id": "H01",
+          "start_line": 15,
+          "end_line": 29,
+          "title": "emit_wave_event：记录批次事件",
+          "summary": "向 `_EVENT_LOG` 追加事件记录；注意文件顶部为了取类名反向导入了 `executor`。",
+          "refs": [
+            {
+              "label": "PipelineExecutor",
+              "file_path": "src/pipeline/executor.py",
+              "block_id": "E01",
+              "line": 14
+            }
+          ]
+        },
+        {
+          "id": "H02",
+          "start_line": 32,
+          "end_line": 39,
+          "title": "HookAdapter 转发包装类",
+          "summary": "无状态转发类，两个方法均直接调用 `emit_wave_event`。"
+        }
+      ]
+    },
+    {
+      "path": "src/utils/retry.py",
+      "summary": "指数退避重试工具，单次等待上限 5 秒。",
+      "language": "python",
+      "blocks": [
+        {
+          "id": "R01",
+          "start_line": 9,
+          "end_line": 38,
+          "title": "run_with_backoff：指数退避重试",
+          "summary": "最多尝试 `max_retries + 1` 次，每次失败后等待时间翻倍并封顶 5 秒，耗尽后抛出最后一次异常。"
+        }
+      ]
+    }
+  ],
+  "tours": [
+    {
+      "id": "exec-flow",
+      "label": "主执行链路",
+      "title": "从 CLI 到重试执行（5 步）",
+      "color": "#2563eb",
+      "steps": [
+        {
+          "file_path": "src/cli.py",
+          "block_id": "B02",
+          "line": 32,
+          "note": "入口串起读配置、排期与执行"
+        },
+        {
+          "file_path": "src/config.py",
+          "block_id": "C03",
+          "line": 38,
+          "note": "合并环境变量与 JSON 配置并做参数校验"
+        },
+        {
+          "file_path": "src/pipeline/planner.py",
+          "block_id": "P03",
+          "line": 34,
+          "note": "按依赖拓扑拆分成多个执行批次"
+        },
+        {
+          "file_path": "src/pipeline/executor.py",
+          "block_id": "E01a",
+          "line": 27,
+          "note": "逐批执行并隔离单任务异常"
+        },
+        {
+          "file_path": "src/utils/retry.py",
+          "block_id": "R01",
+          "line": 9,
+          "note": "单任务失败时做指数退避重试"
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "exec_call_flow",
+      "title": "批处理执行链路调用图",
+      "subtitle": "单击选中查看详情，双击直达对应代码块",
+      "tour_id": "exec-flow",
+      "content": "flowchart LR\n  CLI[\"cli.py · B02<br/>run_cli 入口\"] --> CFG[\"config.py · C03<br/>load_config\"]\n  CLI --> PLAN[\"planner.py · P03<br/>build_execution_plan\"]\n  CLI --> EXEC[\"executor.py · E01a<br/>execute 逐批执行\"]\n  EXEC --> RETRY[\"retry.py · R01<br/>run_with_backoff\"]\n  EXEC --> HOOK[\"hooks.py · H01/H02<br/>事件记录\"]",
+      "node_links": {
+        "CLI": {
+          "file_path": "src/cli.py",
+          "block_id": "B02",
+          "line": 32
+        },
+        "CFG": {
+          "file_path": "src/config.py",
+          "block_id": "C03",
+          "line": 38
+        },
+        "PLAN": {
+          "file_path": "src/pipeline/planner.py",
+          "block_id": "P03",
+          "line": 34
+        },
+        "EXEC": {
+          "file_path": "src/pipeline/executor.py",
+          "block_id": "E01a",
+          "line": 27
+        },
+        "RETRY": {
+          "file_path": "src/utils/retry.py",
+          "block_id": "R01",
+          "line": 9
+        },
+        "HOOK": {
+          "file_path": "src/pipeline/hooks.py",
+          "block_id": "H01",
+          "line": 15
+        }
+      }
+    },
+    {
+      "id": "executor_internal",
+      "title": "executor.py 内部代码块关系",
+      "file_path": "src/pipeline/executor.py",
+      "content": "flowchart TD\n  E01[\"E01 PipelineExecutor\"] --> E01a[\"E01a execute 逐批执行\"]\n  E01a --> E01b[\"E01b _run_single_job 重试执行\"]\n  E02[\"E02 _legacy_fallback_run（未调用）\"]",
+      "node_links": {
+        "E01": {
+          "file_path": "src/pipeline/executor.py",
+          "block_id": "E01",
+          "line": 14
+        },
+        "E01a": {
+          "file_path": "src/pipeline/executor.py",
+          "block_id": "E01a",
+          "line": 27
+        },
+        "E01b": {
+          "file_path": "src/pipeline/executor.py",
+          "block_id": "E01b",
+          "line": 56
+        },
+        "E02": {
+          "file_path": "src/pipeline/executor.py",
+          "block_id": "E02",
+          "line": 67
+        }
+      }
+    }
+  ]
+}
