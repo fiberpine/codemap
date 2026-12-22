@@ -110,16 +110,34 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     // Fall through to execCommand fallback
   }
   try {
+    const sel = window.getSelection();
+    const savedRanges: Range[] = [];
+    if (sel) {
+      for (let i = 0; i < sel.rangeCount; i++) {
+        savedRanges.push(sel.getRangeAt(i).cloneRange());
+      }
+    }
+    const prevActive =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const ta = document.createElement("textarea");
     ta.value = text;
     ta.setAttribute("readonly", "true");
     ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "-9999px";
     ta.style.opacity = "0";
     ta.style.pointerEvents = "none";
     document.body.appendChild(ta);
     ta.select();
     const ok = document.execCommand("copy");
     document.body.removeChild(ta);
+    if (sel && savedRanges.length > 0) {
+      sel.removeAllRanges();
+      for (const r of savedRanges) sel.addRange(r);
+    }
+    if (prevActive && prevActive !== document.body) {
+      prevActive.focus({ preventScroll: true });
+    }
     return ok;
   } catch {
     return false;

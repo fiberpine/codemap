@@ -2682,6 +2682,22 @@ select {
 .cm-sel-btn.is-primary:hover {
   opacity: 0.92;
 }
+.cm-sel-btn.is-copied {
+  color: var(--cm-accent);
+  border-color: var(--cm-accent-border);
+  background: var(--cm-accent-soft);
+}
+.cm-sel-kbd {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--cm-text-tertiary);
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--cm-bg-recessed);
+  border: 1px solid var(--cm-border-subtle);
+  line-height: 15px;
+}
 
 /* ==========================================================================
  * Right Margin Column & Flat Tactile Sticky Notes (便签)

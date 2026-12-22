@@ -16,6 +16,7 @@ import type {
   ThemeMode,
 } from "../types";
 import { createCommentId } from "../types";
+import { copyTextToClipboard } from "../storage";
 import type { BlockColor } from "../theme/tokens";
 import { basename } from "../utils/fileTree";
 import { MicroMarkdown } from "../utils/microMarkdown";
@@ -31,12 +32,19 @@ import {
 } from "../utils/search";
 import {
   IconArrowUpRight,
+  IconCheck,
   IconChevronDown,
   IconChevronRight,
   IconClose,
+  IconCopy,
   IconMessage,
   IconUnfoldVertical,
 } from "../components/Icons";
+
+const ALT_L_HINT =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform)
+    ? "⌥L"
+    : "Alt+L";
 
 export interface TourBlockBadge {
   stepIdx: number;
@@ -196,7 +204,9 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
     const [flashLines, setFlashLines] = useState<{ start: number; end: number } | null>(null);
     const [hoveredRange, setHoveredRange] = useState<{ start: number; end: number } | null>(null);
     const [selectionInfo, setSelectionInfo] = useState<SelectionInfo | null>(null);
+    const [copiedSelLoc, setCopiedSelLoc] = useState(false);
     const [composer, setComposer] = useState<ActiveComposer | null>(null);
+    const copyTimerRef = useRef<number | null>(null);
 
     const [findOpen, setFindOpen] = useState(false);
     const [findQuery, setFindQuery] = useState("");
@@ -351,10 +361,44 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
     // Clear transient selection/composer when switching files
     useEffect(() => {
       setSelectionInfo(null);
+      setCopiedSelLoc(false);
       setComposer(null);
       setHoveredRange(null);
       lastGutterLineRef.current = null;
     }, [file.path]);
+
+    useEffect(() => {
+      setCopiedSelLoc(false);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    }, [selectionInfo?.startLine, selectionInfo?.endLine]);
+
+    useEffect(() => {
+      return () => {
+        if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      };
+    }, []);
+
+    const copySelectionLocation = useCallback(
+      (startLine: number, endLine: number) => {
+        const text =
+          startLine === endLine
+            ? `${file.path}:${startLine}`
+            : `${file.path}:${startLine}~${endLine}`;
+        void copyTextToClipboard(text).then((ok) => {
+          if (!ok) return;
+          setCopiedSelLoc(true);
+          if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+          copyTimerRef.current = window.setTimeout(() => {
+            copyTimerRef.current = null;
+            setCopiedSelLoc(false);
+          }, 1200);
+        });
+      },
+      [file.path]
+    );
 
     // Fast snappy scroll (0ms instant for long/cross-file jumps, 120ms cubic ease-out for short jumps)
     const fastScrollTo = useCallback((scroller: HTMLDivElement, rawTargetTop: number, instant: boolean) => {
@@ -525,13 +569,29 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
       ]
     );
 
-    // Ctrl/Cmd+F opens in-file FindBar; Alt+C/W/R toggle find flags when open
+    // Ctrl/Cmd+F opens in-file FindBar; Alt+L copies selected file:line~line; Alt+C/W/R toggle find flags
     useEffect(() => {
       const onKey = (e: KeyboardEvent) => {
         const mod = e.metaKey || e.ctrlKey;
         if (mod && !e.shiftKey && e.key.toLowerCase() === "f") {
           e.preventDefault();
           openFind();
+        } else if (
+          e.altKey &&
+          !mod &&
+          !e.shiftKey &&
+          (e.code === "KeyL" || e.key.toLowerCase() === "l")
+        ) {
+          const target = e.target;
+          const isTyping =
+            target instanceof HTMLElement &&
+            (target.tagName === "INPUT" ||
+              target.tagName === "TEXTAREA" ||
+              target.isContentEditable);
+          if (!isTyping && selectionInfo) {
+            e.preventDefault();
+            copySelectionLocation(selectionInfo.startLine, selectionInfo.endLine);
+          }
         } else if (findOpen && e.altKey && !mod) {
           const k = e.key.toLowerCase();
           if (k === "c") {
@@ -552,13 +612,14 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
             setComposer(null);
           } else if (selectionInfo) {
             setSelectionInfo(null);
+            setCopiedSelLoc(false);
             window.getSelection()?.removeAllRanges();
           }
         }
       };
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
-    }, [findOpen, openFind, composer, selectionInfo]);
+    }, [findOpen, openFind, composer, selectionInfo, copySelectionLocation]);
 
     // Preserve scroll position across file switches & handle cross-file reveals INSTANTLY
     useEffect(() => {
@@ -652,7 +713,7 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
         const top = rawTop < 8 ? Math.min(shellRect.height - 44, lr.bottom - shellRect.top + 6) : rawTop;
         return {
           top: Math.max(8, Math.round(top)),
-          left: Math.min(Math.max(64, Math.round(lr.left - shellRect.left + 64)), Math.max(64, shellRect.width - 320)),
+          left: Math.min(Math.max(64, Math.round(lr.left - shellRect.left + 64)), Math.max(64, shellRect.width - 380)),
         };
       },
       []
@@ -1201,7 +1262,7 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
 
     return (
       <div ref={shellRef} className={`cm-manuscript-shell${isNarrow ? " is-narrow" : ""}`}>
-        {/* Floating Selection Action Bar (single unified Comment action) */}
+        {/* Floating Selection Action Bar (Comment + Copy file:start~end via Alt+L) */}
         {selectionInfo && (
           <div
             className="cm-selection-bar"
@@ -1224,6 +1285,22 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
             >
               <IconMessage size={12} />
               <span>批注</span>
+            </button>
+            <button
+              type="button"
+              className={`cm-sel-btn${copiedSelLoc ? " is-copied" : ""}`}
+              onClick={() =>
+                copySelectionLocation(selectionInfo.startLine, selectionInfo.endLine)
+              }
+              title={`复制 ${
+                selectionInfo.startLine === selectionInfo.endLine
+                  ? `${file.path}:${selectionInfo.startLine}`
+                  : `${file.path}:${selectionInfo.startLine}~${selectionInfo.endLine}`
+              } (${ALT_L_HINT})`}
+            >
+              {copiedSelLoc ? <IconCheck size={12} /> : <IconCopy size={12} />}
+              <span>{copiedSelLoc ? "已复制" : "复制行号"}</span>
+              {!copiedSelLoc && <kbd className="cm-sel-kbd">{ALT_L_HINT}</kbd>}
             </button>
           </div>
         )}
