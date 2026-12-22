@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/logo.svg" alt="CodeMap" width="56" height="56" />
   <h1>CodeMap</h1>
-  <p>把指定文件或功能链路按代码块渲染成单文件离线 HTML，配合 Coding Agent 做局部代码 Review 与批注回流。</p>
+  <p>把代码按逻辑块整理成带便签的离线 HTML，帮你快速掌握项目底层细节，方便后续代码重构和功能迭代。</p>
   <p>
     <a href="https://github.com/fiberpine/codemap/releases"><img src="https://img.shields.io/github/v/release/fiberpine/codemap?style=flat-square" alt="Release" /></a>
     <img src="https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square" alt="Node >= 20" />
@@ -11,9 +11,9 @@
 
 ![CodeMap 代码块精读视图](docs/images/01-code-review.png)
 
-AI 多轮修改代码后，靠纯文本翻看长文件或跨文件链路很慢。CodeMap 作为标准 [Agent Skill](https://agentskills.io) 运行：Agent 读取目标源码并按代码块输出 JSON，内置脚本将其打包为单个离线 HTML；你在浏览器里分块阅读、按组高亮、写批注，再一键导出并把带文件路径与行号的 Prompt 粘回给 Agent。
+用 AI 改了几轮代码后，光靠在编辑器里翻文件很难理清每一段具体怎么跑的。CodeMap 是一个标准的 [Agent Skill](https://agentskills.io)：让 Agent 读完你指定的代码并按块写好说明，打包成单个离线 HTML；你可以在浏览器里按分组高亮、搜源码、写批注，再把批注直接发给 Agent 继续重构或迭代。
 
-不依赖 Python、AST 或本地服务，只需 Node.js `>= 20`。
+只需 Node.js `>= 20`，不依赖 Python 或后台服务。
 
 ---
 

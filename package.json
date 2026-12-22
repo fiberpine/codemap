@@ -1,7 +1,7 @@
 {
   "name": "codemap",
   "version": "0.1.0",
-  "description": "Lightweight block-level code review renderer for AI-assisted development (pure Node CLI + single-file offline HTML).",
+  "description": "Turn source files into an annotated HTML page to quickly grasp codebase internals for refactoring and iteration.",
   "type": "module",
   "license": "MIT",
   "contributors": [
