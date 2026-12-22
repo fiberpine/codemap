@@ -1262,6 +1262,8 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
                 return (
                   <div
                     key={seg.key}
+                    data-band-start={seg.startLine}
+                    data-band-end={seg.endLine}
                     className={`cm-band cm-band-gap${
                       highlightedBlockIds !== null ? " is-group-dimmed" : ""
                     }`}
@@ -1297,6 +1299,8 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
                     else bandElsRef.current.delete(b.id);
                   }}
                   data-block-id={b.id}
+                  data-band-start={b.start_line}
+                  data-band-end={b.end_line}
                   className={`cm-band cm-band-block${isActive ? " is-active" : ""}${
                     isGroupMatch ? " is-group-match" : ""
                   }${isGroupDimmed ? " is-group-dimmed" : ""}${
@@ -1340,6 +1344,7 @@ export const CodeManuscriptView = forwardRef<ManuscriptHandle, CodeManuscriptVie
           blockColors={blockColors}
           activeBlockId={activeBlockId}
           highlightedBlockIds={highlightedBlockIds}
+          foldedBlockIds={foldedBlockIds}
           tourCurrentBlockId={tourCurrentBlockId}
           searchHitLines={searchHitSet}
           theme={theme}
