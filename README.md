@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/logo.svg" alt="CodeMap" width="56" height="56" />
   <h1>CodeMap</h1>
-  <p>把代码按逻辑块整理成带便签的离线 HTML，帮你快速掌握项目底层细节，方便后续代码重构和功能迭代。</p>
+  <p>把代码按逻辑块整理成带便签的离线 HTML，用它快速掌握项目底层细节，方便后续代码重构和功能迭代。</p>
   <p>
     <a href="https://github.com/fiberpine/codemap/releases"><img src="https://img.shields.io/github/v/release/fiberpine/codemap?style=flat-square" alt="Release" /></a>
     <img src="https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square" alt="Node >= 20" />
