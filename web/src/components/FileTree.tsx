@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { CodeMapManifest } from "../types";
+import { copyTextToClipboard } from "../storage";
 import { buildFileTree, getAncestorDirs, type FileTreeNode } from "../utils/fileTree";
-import { IconChevronDown, IconChevronRight, IconClose, IconFile } from "./Icons";
+import { IconCheck, IconChevronDown, IconChevronRight, IconClose, IconCopy, IconFile } from "./Icons";
 
 interface FileTreeProps {
   manifest: CodeMapManifest;
@@ -24,6 +25,28 @@ export const FileTree: React.FC<FileTreeProps> = ({
 }) => {
   const [query, setQuery] = useState("");
   const [collapsedDirs, setCollapsedDirs] = useState<Set<string>>(new Set());
+  const [copiedPath, setCopiedPath] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyPath = (e: React.MouseEvent, filePath: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void copyTextToClipboard(filePath).then((ok) => {
+      if (!ok) return;
+      setCopiedPath(filePath);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedPath(null);
+      }, 1200);
+    });
+  };
 
   useEffect(() => {
     if (!activeFilePath) return;
@@ -64,27 +87,41 @@ export const FileTree: React.FC<FileTreeProps> = ({
     return nodes.map((node) => {
       if (node.kind === "file") {
         const isActive = node.path === activeFilePath;
+        const isCopied = copiedPath === node.path;
         const cCount = commentCountByFile.get(node.path) ?? 0;
         return (
-          <button
+          <div
             key={node.path}
-            type="button"
-            className={`cm-tree-row cm-tree-file${isActive ? " is-active" : ""}`}
-            style={{ paddingLeft: `${10 + depth * 13}px` }}
-            onClick={() => {
-              onSelectFile(node.path);
-              if (isDrawer) onClose();
-            }}
-            title={node.path}
+            className={`cm-tree-item${isActive ? " is-active" : ""}`}
           >
-            <IconFile size={13} className="cm-tree-ico" />
-            <span className="cm-tree-name">{node.name}</span>
-            {cCount > 0 && (
-              <span className="cm-file-tab-badge cm-tabular" title={`${cCount} 条批注`}>
-                {cCount}
-              </span>
-            )}
-          </button>
+            <button
+              type="button"
+              className="cm-tree-row cm-tree-file"
+              style={{ paddingLeft: `${10 + depth * 13}px` }}
+              onClick={() => {
+                onSelectFile(node.path);
+                if (isDrawer) onClose();
+              }}
+              title={node.path}
+            >
+              <IconFile size={13} className="cm-tree-ico" />
+              <span className="cm-tree-name">{node.name}</span>
+              {cCount > 0 && (
+                <span className="cm-file-tab-badge cm-tabular" title={`${cCount} 条批注`}>
+                  {cCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              className={`cm-tree-copy-btn${isCopied ? " is-copied" : ""}`}
+              onClick={(e) => handleCopyPath(e, node.path)}
+              title={isCopied ? "已复制路径" : `复制路径：${node.path}`}
+              aria-label={`复制路径 ${node.path}`}
+            >
+              {isCopied ? <IconCheck size={12} /> : <IconCopy size={12} />}
+            </button>
+          </div>
         );
       }
       const collapsed = collapsedDirs.has(node.path) && !query.trim();

@@ -979,6 +979,35 @@ select {
   padding: 2px 6px 16px;
 }
 
+.cm-tree-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+}
+.cm-tree-item:hover {
+  background: var(--cm-bg-hover);
+}
+.cm-tree-item.is-active {
+  background: var(--cm-accent-soft);
+}
+.cm-tree-item.is-active .cm-tree-file {
+  color: var(--cm-accent);
+  font-weight: 500;
+}
+.cm-tree-item:hover .cm-tree-file {
+  color: var(--cm-text-primary);
+}
+.cm-tree-item.is-active:hover .cm-tree-file {
+  color: var(--cm-accent);
+}
+.cm-tree-item .cm-tree-file:hover {
+  background: transparent;
+}
+.cm-tree-item:hover .cm-file-tab-badge {
+  opacity: 0;
+}
+
 .cm-tree-row {
   width: 100%;
   display: flex;
@@ -998,14 +1027,56 @@ select {
   background: var(--cm-bg-hover);
   color: var(--cm-text-primary);
 }
-.cm-tree-file.is-active {
-  background: var(--cm-accent-soft);
-  color: var(--cm-accent);
-  font-weight: 500;
-}
 .cm-tree-dir {
   font-weight: 500;
   color: var(--cm-text-secondary);
+}
+
+.cm-tree-copy-btn {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--cm-border-subtle);
+  border-radius: 4px;
+  background: var(--cm-bg-surface);
+  color: var(--cm-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: opacity 110ms ease, background-color 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+.cm-tree-item:hover .cm-tree-copy-btn,
+.cm-tree-item:focus-within .cm-tree-copy-btn,
+.cm-tree-copy-btn.is-copied {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cm-tree-copy-btn:hover {
+  background: var(--cm-bg-hover);
+  border-color: var(--cm-border-strong);
+  color: var(--cm-text-primary);
+}
+.cm-tree-copy-btn.is-copied {
+  color: var(--cm-accent);
+  border-color: var(--cm-accent-border);
+  background: var(--cm-accent-soft);
+}
+@media (hover: none) {
+  .cm-tree-item .cm-tree-file {
+    padding-right: 28px;
+  }
+  .cm-tree-copy-btn {
+    opacity: 0.72;
+    pointer-events: auto;
+  }
 }
 .cm-tree-dir-name,
 .cm-tree-name {
