@@ -837,10 +837,6 @@ select {
   overflow: hidden;
 }
 
-.cm-main-code.is-narrow {
-  flex-direction: column;
-}
-
 .cm-code-pane {
   flex: 1 1 0;
   min-width: 0;

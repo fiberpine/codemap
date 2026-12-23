@@ -125,6 +125,11 @@ export const App: React.FC = () => {
     readStoredNumber("codemap:treeWidth", 224, 160, 380)
   );
   const isNarrowLayout = viewportWidth < 760;
+  const maxTreeWidth = Math.min(380, Math.max(160, Math.floor(viewportWidth * 0.35)));
+  const effectiveTreeWidth = Math.min(treeWidth, maxTreeWidth);
+  const effectiveCodeWidth =
+    showTree && !isNarrowLayout ? viewportWidth - effectiveTreeWidth : viewportWidth;
+  const isCodePaneNarrow = effectiveCodeWidth < 760;
 
   const isSearchTabActive = view === "code" && activeTabId === SEARCH_TAB_ID;
   const activeFilePath =
@@ -585,6 +590,10 @@ export const App: React.FC = () => {
           setReviewPopoverOpen(false);
           return;
         }
+        if (showTree && (isNarrowLayout || view === "diagrams")) {
+          setShowTree(false);
+          return;
+        }
         if (activeTourId) {
           setActiveTourId(null);
           return;
@@ -661,6 +670,8 @@ export const App: React.FC = () => {
     manifest?.diagrams.length,
     paletteOpen,
     reviewPopoverOpen,
+    showTree,
+    isNarrowLayout,
     activeTourId,
     activeTour,
     activeStepIdx,
@@ -681,8 +692,9 @@ export const App: React.FC = () => {
   const startTreeResize = (startEvent: React.PointerEvent<HTMLDivElement>) => {
     startEvent.preventDefault();
     const startX = startEvent.clientX;
-    const startW = treeWidth;
+    const startW = effectiveTreeWidth;
     let willCollapse = false;
+    let lastClamped = startW;
 
     const onMove = (e: PointerEvent) => {
       const rawWidth = Math.round(startW + (e.clientX - startX));
@@ -693,13 +705,8 @@ export const App: React.FC = () => {
       }
       willCollapse = false;
       setTreeCollapsing(false);
-      const clamped = Math.max(160, Math.min(380, rawWidth));
-      setTreeWidth(clamped);
-      try {
-        window.localStorage.setItem("codemap:treeWidth", String(clamped));
-      } catch {
-        // Ignore
-      }
+      lastClamped = Math.max(160, Math.min(maxTreeWidth, rawWidth));
+      setTreeWidth(lastClamped);
     };
 
     const onUp = () => {
@@ -707,7 +714,14 @@ export const App: React.FC = () => {
       window.removeEventListener("pointerup", onUp);
       setTreeCollapsing(false);
       if (willCollapse) {
+        setTreeWidth(startW);
         setShowTree(false);
+        return;
+      }
+      try {
+        window.localStorage.setItem("codemap:treeWidth", String(lastClamped));
+      } catch {
+        // Ignore
       }
     };
 
@@ -834,28 +848,38 @@ export const App: React.FC = () => {
           />
         </main>
       ) : (
-        <main className={`cm-main-code${isNarrowLayout ? " is-narrow" : ""}`}>
+        <main className="cm-main-code">
           {showTree ? (
-            <>
-              <div className={`cm-tree-wrap${treeCollapsing ? " is-collapsing" : ""}`}>
-                <FileTree
-                  manifest={manifest}
-                  commentCountByFile={commentCountByFile}
-                  activeFilePath={isSearchTabActive ? null : (activeFile?.path ?? null)}
-                  isDrawer={isNarrowLayout}
-                  width={treeWidth}
-                  onSelectFile={handleOpenFile}
-                  onClose={() => setShowTree(false)}
-                />
-              </div>
-              {!isNarrowLayout && (
+            isNarrowLayout ? (
+              <FileTree
+                manifest={manifest}
+                commentCountByFile={commentCountByFile}
+                activeFilePath={isSearchTabActive ? null : (activeFile?.path ?? null)}
+                isDrawer={true}
+                width={treeWidth}
+                onSelectFile={handleOpenFile}
+                onClose={() => setShowTree(false)}
+              />
+            ) : (
+              <>
+                <div className={`cm-tree-wrap${treeCollapsing ? " is-collapsing" : ""}`}>
+                  <FileTree
+                    manifest={manifest}
+                    commentCountByFile={commentCountByFile}
+                    activeFilePath={isSearchTabActive ? null : (activeFile?.path ?? null)}
+                    isDrawer={false}
+                    width={effectiveTreeWidth}
+                    onSelectFile={handleOpenFile}
+                    onClose={() => setShowTree(false)}
+                  />
+                </div>
                 <div
                   className={`cm-resize-handle${treeCollapsing ? " is-collapsing" : ""}`}
                   onPointerDown={startTreeResize}
                   title="拖拽调整宽度，拖到最左自动收起"
                 />
-              )}
-            </>
+              </>
+            )
           ) : (
             !isNarrowLayout && (
               <button
@@ -903,7 +927,7 @@ export const App: React.FC = () => {
                 pendingReveal={pendingReveal}
                 foldedBlockIds={foldedBlockIds}
                 comments={comments}
-                isNarrow={isNarrowLayout}
+                isNarrow={isCodePaneNarrow}
                 onActiveBlockChange={setActiveBlockId}
                 onJumpTourStep={handleStepTour}
                 onRevealConsumed={(seq) => {
